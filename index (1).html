@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a1a">
+<title>Большая Викторина</title>
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800;900&display=swap');
+
+    :root {
+        --bg-dark: #050510;
+        --neon-cyan: #00f3ff;
+        --neon-purple: #bc13fe;
+        --neon-pink: #ff00a0;
+        --glass-bg: rgba(20, 20, 40, 0.6);
+        --glass-border: rgba(255, 255, 255, 0.15);
+        --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+        --correct: #00ff88;
+        --wrong: #ff3355;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+    
+    html, body {
+        width: 100%; height: 100%; overflow: hidden;
+        background: var(--bg-dark);
+        font-family: 'Montserrat', sans-serif;
+        color: white;
+        display: flex; justify-content: center; align-items: center;
+    }
+
+    #app {
+        position: relative;
+        width: 100%; height: 100%;
+        max-width: 1000px; max-height: 800px;
+        display: flex; flex-direction: column;
+        overflow: hidden;
+        transition: background 0.5s ease;
+    }
+
+    #bg-canvas {
+        position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        z-index: 0; pointer-events: none;
+        transition: filter 0.5s ease;
+    }
+
+    /* === HUD === */
+    #hud {
+        position: absolute; top: 0; left: 0; width: 100%;
+        padding: 20px 30px;
+        display: flex; justify-content: space-between; align-items: center;
+        z-index: 10; pointer-events: none;
+    }
+
+    .hud-box {
+        background: var(--glass-bg);
+        backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+        border: 1px solid var(--glass-border);
+        box-shadow: var(--glass-shadow);
+        padding: 10px 20px; border-radius: 20px;
+        display: flex; align-items: center; gap: 10px;
+        font-weight: 800; font-size: 18px;
+        text-shadow: 0 0 10px var(--theme-color, var(--neon-cyan));
+        transition: text-shadow 0.5s ease;
+    }
+
+    #score { color: var(--theme-color, var(--neon-cyan)); transition: color 0.5s ease; }
+    #streak { color: var(--neon-pink); font-size: 14px; opacity: 0.8; }
+
+    /* === PROGRESS BAR === */
+    #progress-container {
+        position: absolute; top: 80px; left: 10%; width: 80%; height: 6px;
+        background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;
+        z-index: 10;
+    }
+    #progress-bar {
+        height: 100%; width: 0%;
+        background: linear-gradient(90deg, var(--theme-color, var(--neon-cyan)), var(--theme-color-2, var(--neon-purple)));
+        box-shadow: 0 0 15px var(--theme-color, var(--neon-purple));
+        transition: width 0.4s ease, background 0.5s ease;
+    }
+
+    /* === MAIN MENU === */
+    #menu-screen {
+        position: absolute; inset: 0; z-index: 20;
+        display: flex; flex-direction: column; justify-content: center; align-items: center;
+        background: radial-gradient(circle at 50% 50%, rgba(10,10,30,0.2), rgba(5,5,16,0.9));
+        transition: opacity 0.5s ease;
+        text-align: center; padding: 20px;
+    }
+    #menu-screen.hidden { opacity: 0; pointer-events: none; }
+
+    .title-glow {
+        font-size: clamp(36px, 8vw, 64px);
+        font-weight: 900; letter-spacing: 2px;
+        text-transform: uppercase;
+        background: linear-gradient(to right, var(--neon-cyan), var(--neon-purple), var(--neon-pink));
+        -webkit-background-clip: text; background-clip: text;
+        color: transparent;
+        filter: drop-shadow(0 0 20px rgba(188, 19, 254, 0.6));
+        margin-bottom: 10px;
+        animation: float 3s ease-in-out infinite;
+    }
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+    .subtitle {
+        font-size: 16px; color: rgba(255,255,255,0.7); margin-bottom: 20px;
+        max-width: 500px; line-height: 1.5;
+    }
+
+    /* Кошелёк в меню */
+    .wallet {
+        background: var(--glass-bg);
+        backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+        border: 1px solid var(--glass-border);
+        box-shadow: var(--glass-shadow);
+        padding: 10px 25px; border-radius: 25px;
+        display: inline-flex; align-items: center; gap: 10px;
+        font-weight: 800; font-size: 22px; color: gold;
+        margin-bottom: 20px;
+    }
+
+    /* Theme Buttons */
+    .theme-selector {
+        display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
+        margin-bottom: 20px; width: 100%; max-width: 800px;
+    }
+    .theme-btn {
+        flex: 1; min-width: 130px; max-width: 180px;
+        background: var(--glass-bg);
+        backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+        border: 2px solid var(--glass-border);
+        box-shadow: var(--glass-shadow);
+        border-radius: 16px;
+        padding: 15px 10px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        text-align: center;
+        display: flex; flex-direction: column; align-items: center; gap: 10px;
+        color: white;
+    }
+    .theme-btn:hover { transform: translateY(-5px); background: rgba(255,255,255,0.1); }
+    .theme-btn:active { transform: scale(0.95); }
+    .theme-btn.selected { border-color: var(--theme-color, var(--neon-cyan)); box-shadow: 0 0 25px var(--theme-color, var(--neon-cyan)); }
+    
+    .theme-icon { font-size: 36px; }
+    .theme-name { font-size: 14px; font-weight: 800; text-transform: uppercase; }
+
+    .neon-btn {
+        position: relative;
+        background: transparent;
+        border: 2px solid var(--theme-color, var(--neon-cyan));
+        color: var(--theme-color, var(--neon-cyan));
+        padding: 14px 40px;
+        font-size: 18px; font-weight: 800; font-family: inherit;
+        border-radius: 50px; cursor: pointer;
+        text-transform: uppercase; letter-spacing: 1px;
+        transition: all 0.3s ease;
+        box-shadow: 0 0 15px rgba(0, 243, 255, 0.2), inset 0 0 15px rgba(0, 243, 255, 0.1);
+        overflow: hidden;
+        text-align: center;
+    }
+    .neon-btn:hover { background: rgba(255, 255, 255, 0.05); box-shadow: 0 0 30px var(--theme-color, var(--neon-cyan)); }
+    .neon-btn:active { transform: scale(0.95); }
+    .neon-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    /* Кнопка магазина в меню */
+    .shop-btn {
+        position: absolute; top: 20px; right: 20px;
+        background: var(--glass-bg); border: 2px solid gold; color: gold;
+        width: 60px; height: 60px; border-radius: 50%;
+        font-size: 28px; display: flex; justify-content: center; align-items: center;
+        cursor: pointer; z-index: 25; backdrop-filter: blur(10px);
+    }
+
+    /* === QUIZ SCREEN === */
+    #quiz-screen {
+        position: absolute; inset: 0; z-index: 10;
+        display: flex; flex-direction: column; justify-content: center; align-items: center;
+        padding: 100px 20px 20px 20px;
+        opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+    }
+    #quiz-screen.active { opacity: 1; pointer-events: auto; }
+
+    .question-card {
+        background: var(--glass-bg);
+        backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+        border: 1px solid var(--glass-border);
+        box-shadow: var(--glass-shadow);
+        width: 100%; max-width: 700px;
+        border-radius: 24px;
+        padding: 30px;
+        margin-bottom: 20px;
+        text-align: center;
+        transform: translateY(20px); opacity: 0;
+        animation: slideUp 0.5s forwards cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        position: relative;
+        overflow: hidden;
+    }
+    @keyframes slideUp { to { transform: translateY(0); opacity: 1; } }
+
+    .question-card::before {
+        content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 4px;
+        background: linear-gradient(90deg, var(--theme-color, var(--neon-cyan)), var(--theme-color-2, var(--neon-purple)));
+        transition: background 0.5s ease;
+    }
+
+    .question-number {
+        font-size: 13px; color: var(--theme-color, var(--neon-cyan)); letter-spacing: 1px; text-transform: uppercase; font-weight: 600;
+        margin-bottom: 15px; transition: color 0.5s ease;
+    }
+    .question-text {
+        font-size: clamp(18px, 4vw, 28px); font-weight: 800; line-height: 1.4;
+        text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+    }
+
+    .answers-grid {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 15px;
+        width: 100%; max-width: 700px;
+    }
+
+    .answer-btn {
+        background: var(--glass-bg);
+        backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+        border: 1px solid var(--glass-border);
+        box-shadow: var(--glass-shadow);
+        color: white;
+        padding: 20px;
+        font-size: clamp(14px, 3vw, 18px); font-weight: 600; font-family: inherit;
+        border-radius: 16px; cursor: pointer;
+        text-align: center; transition: all 0.2s ease;
+        position: relative; overflow: hidden;
+        display: flex; align-items: center; justify-content: center;
+        min-height: 80px;
+    }
+    .answer-btn:hover { background: rgba(255,255,255,0.1); border-color: var(--theme-color, var(--neon-cyan)); transform: translateY(-2px); }
+    .answer-btn:active { transform: scale(0.98); }
+
+    .answer-btn.correct {
+        background: rgba(0, 255, 136, 0.2);
+        border-color: var(--correct);
+        box-shadow: 0 0 20px rgba(0, 255, 136, 0.4);
+        animation: pulseCorrect 0.5s ease;
+    }
+    .answer-btn.wrong {
+        background: rgba(255, 51, 85, 0.2);
+        border-color: var(--wrong);
+        box-shadow: 0 0 20px rgba(255, 51, 85, 0.4);
+        animation: shake 0.5s ease;
+    }
+
+    @keyframes pulseCorrect { 0%,100% { transform: scale(1); } 50% { transform: scale(1.02); } }
+    @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+
+    .answer-btn.disabled { pointer-events: none; opacity: 0.7; }
+
+    /* === RESULT SCREEN === */
+    #result-screen {
+        position: absolute; inset: 0; z-index: 30;
+        display: flex; flex-direction: column; justify-content: center; align-items: center;
+        background: radial-gradient(circle at 50% 50%, rgba(10,10,30,0.8), rgba(5,5,16,0.95));
+        backdrop-filter: blur(8px);
+        opacity: 0; pointer-events: none; transition: opacity 0.5s ease;
+        padding: 20px; text-align: center;
+    }
+    #result-screen.active { opacity: 1; pointer-events: auto; }
+
+    .result-card {
+        background: var(--glass-bg);
+        backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+        border: 1px solid var(--glass-border);
+        box-shadow: var(--glass-shadow);
+        padding: 40px; border-radius: 30px;
+        max-width: 500px; width: 100%;
+        transform: scale(0.8); transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        display: flex; flex-direction: column; gap: 12px;
+    }
+    #result-screen.active .result-card { transform: scale(1); }
+
+    .result-title { font-size: 32px; font-weight: 900; margin-bottom: 10px; color: var(--theme-color, var(--neon-cyan)); text-shadow: 0 0 15px var(--theme-color, rgba(0,243,255,0.5)); transition: color 0.5s ease; }
+    .result-stats { font-size: 18px; line-height: 1.8; color: rgba(255,255,255,0.8); }
+    .result-stats b { color: white; font-size: 22px; }
+    .result-rank { font-size: 22px; font-weight: 800; color: var(--theme-color-2, var(--neon-pink)); margin: 10px 0 20px 0; text-shadow: 0 0 15px var(--theme-color-2, rgba(255,0,160,0.5)); transition: color 0.5s ease; }
+    
+    .reward-box {
+        background: rgba(255, 215, 0, 0.15);
+        border: 1px solid gold;
+        border-radius: 12px;
+        padding: 10px;
+        margin-bottom: 20px;
+        font-size: 18px;
+        font-weight: 700;
+        color: gold;
+    }
+
+    /* === SHOP MODAL === */
+    #shop-modal {
+        position: absolute; inset: 0; z-index: 50;
+        background: rgba(0,0,0,0.85);
+        display: none; flex-direction: column; justify-content: center; align-items: center;
+        padding: 20px;
+    }
+    #shop-modal.active { display: flex; }
+    .shop-content {
+        background: var(--glass-bg);
+        border: 2px solid gold;
+        border-radius: 24px;
+        padding: 30px;
+        width: 100%; max-width: 500px;
+        text-align: center;
+    }
+    .shop-content h2 { color: gold; margin-bottom: 20px; font-size: 28px; }
+    .shop-item {
+        display: flex; justify-content: space-between; align-items: center;
+        background: rgba(255,255,255,0.05); padding: 15px; border-radius: 12px;
+        margin-bottom: 10px;
+    }
+    .shop-item-info { text-align: left; }
+    .shop-item-title { font-weight: 800; font-size: 18px; }
+    .shop-item-price { color: gold; font-size: 16px; font-weight: 700; margin-top: 4px; }
+
+    @media (max-width: 600px) {
+        .answers-grid { grid-template-columns: 1fr; gap: 10px; }
+        .answer-btn { min-height: 60px; padding: 15px; }
+        .question-card { padding: 20px; margin-bottom: 15px; }
+        #progress-container { top: 70px; }
+        .theme-selector { flex-direction: column; align-items: center; }
+        .theme-btn { width: 100%; max-width: 280px; }
+        .shop-btn { width: 50px; height: 50px; font-size: 22px; top: 15px; right: 15px; }
+    }
+</style>
+</head>
+<body>
+
+<div id="app">
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+        <div class="hud-box">⭐ Очки: <span id="score">0</span></div>
+        <div class="hud-box" id="streak-box" style="display:none;">🔥 Серия: <span id="streak">0</span></div>
+    </div>
+
+    <div id="progress-container">
+        <div id="progress-bar"></div>
+    </div>
+
+    <!-- MAIN MENU -->
+    <div id="menu-screen">
+        <div class="title-glow">Большая<br>Викторина</div>
+        <div class="subtitle">Выбери тему и проверь свои знания! Тебя ждут 10 случайных вопросов.</div>
+        
+        <!-- Кошелёк -->
+        <div class="wallet">🪙 <span id="wallet-coins">0</span></div>
+        
+        <!-- Кнопка магазина -->
+        <button class="shop-btn" id="shop-btn">🛒</button>
+
+        <div class="theme-selector">
+            <button class="theme-btn" data-theme="space" style="--theme-color: #00f3ff;">
+                <div class="theme-icon">🚀</div>
+                <div class="theme-name">Космос</div>
+            </button>
+            <button class="theme-btn" data-theme="tech" style="--theme-color: #ffaa00;">
+                <div class="theme-icon">⚙️</div>
+                <div class="theme-name">Техника</div>
+            </button>
+            <button class="theme-btn" data-theme="animals" style="--theme-color: #00ff88;">
+                <div class="theme-icon">🐾</div>
+                <div class="theme-name">Животные</div>
+            </button>
+            <button class="theme-btn" data-theme="kids" style="--theme-color: #ff99cc;">
+                <div class="theme-icon">🧸</div>
+                <div class="theme-name">Детские</div>
+            </button>
+        </div>
+
+        <button class="neon-btn" id="start-btn">Начать</button>
+    </div>
+
+    <!-- QUIZ SCREEN -->
+    <div id="quiz-screen">
+        <div class="question-card" id="question-card">
+            <div class="question-number" id="q-num">Вопрос 1 / 10</div>
+            <div class="question-text" id="q-text">Загрузка...</div>
+        </div>
+        <div class="answers-grid" id="answers-grid"></div>
+    </div>
+
+    <!-- RESULT SCREEN -->
+    <div id="result-screen">
+        <div class="result-card">
+            <div class="result-title" id="result-title">Викторина завершена!</div>
+            <div class="result-stats" id="result-stats"></div>
+            <div class="result-rank" id="result-rank"></div>
+            
+            <div class="reward-box" id="reward-box" style="display:none;">
+                Награда: 🪙 +<span id="reward-coins">0</span>
+            </div>
+
+            <button class="neon-btn" id="restart-btn">Ещё раз</button>
+            <button class="neon-btn" id="change-theme-btn" style="border-color: var(--neon-pink); color: var(--neon-pink);">Другая тема</button>
+            <button class="neon-btn" id="menu-btn" style="border-color: white; color: white;">В меню</button>
+        </div>
+    </div>
+
+    <!-- SHOP MODAL -->
+    <div id="shop-modal">
+        <div class="shop-content">
+            <h2>🛒 Магазин скинов</h2>
+            <div class="shop-item">
+                <div class="shop-item-info">
+                    <div class="shop-item-title">🟢 Неоновый зелёный</div>
+                    <div class="shop-item-price">50 монет</div>
+                </div>
+                <button class="neon-btn" id="buy-skin-1" style="padding: 8px 15px; font-size: 14px;">Купить</button>
+            </div>
+            <div class="shop-item">
+                <div class="shop-item-info">
+                    <div class="shop-item-title">🌸 Розовый закат</div>
+                    <div class="shop-item-price">100 монет</div>
+                </div>
+                <button class="neon-btn" id="buy-skin-2" style="padding: 8px 15px; font-size: 14px;">Купить</button>
+            </div>
+            <button class="neon-btn" id="close-shop" style="margin-top: 20px; border-color: white; color: white;">Закрыть</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // === YANDEX SDK ===
+    let ysdk = null;
+    if (typeof YaGames !== 'undefined') {
+        YaGames.init().then(sdk => {
+            ysdk = sdk;
+            if (ysdk.features && ysdk.features.LoadingAPI) ysdk.features.LoadingAPI.ready();
+        });
+    }
+
+    // === СОСТОЯНИЕ ИГРЫ ===
+    let currentTheme = null;
+    let currentQuestions = [];
+    let currentQuestion = 0;
+    let score = 0;
+    let streak = 0;
+    let correctCount = 0;
+    let canAnswer = true;
+    let roundQuestions = [];
+    
+    // Монеты (сохраняются в localStorage)
+    let coins = parseInt(localStorage.getItem('quiz_coins') || '0');
+    let rewardForRound = 0;
+
+    // === КОНФИГ ТЕМ ===
+    const THEMES = {
+        space: { file: 'questions.js', name: 'Космос', color1: '#00f3ff', color2: '#bc13fe', bgType: 'stars', bgColor1: '#050510', bgColor2: '#1a1040' },
+        tech: { file: 'questions(2).js', name: 'Техника', color1: '#ffaa00', color2: '#ff5500', bgType: 'grid', bgColor1: '#0f0f0f', bgColor2: '#2a1a00' },
+        animals: { file: 'questions(3).js', name: 'Животные', color1: '#00ff88', color2: '#00aa55', bgType: 'nature', bgColor1: '#051505', bgColor2: '#0a2a10' },
+        kids: { file: 'questions(4).js', name: 'Детские', color1: '#ff99cc', color2: '#ffcc00', bgType: 'bubbles', bgColor1: '#2a0a1a', bgColor2: '#4a1a2a' }
+    };
+
+    // === DOM ===
+    const app = document.getElementById('app');
+    const canvas = document.getElementById('bg-canvas');
+    const ctx = canvas.getContext('2d');
+    const menuScreen = document.getElementById('menu-screen');
+    const quizScreen = document.getElementById('quiz-screen');
+    const resultScreen = document.getElementById('result-screen');
+    const startBtn = document.getElementById('start-btn');
+    const restartBtn = document.getElementById('restart-btn');
+    const changeThemeBtn = document.getElementById('change-theme-btn');
+    const menuBtn = document.getElementById('menu-btn');
+    const shopBtn = document.getElementById('shop-btn');
+    const shopModal = document.getElementById('shop-modal');
+    const closeShopBtn = document.getElementById('close-shop');
+    const scoreEl = document.getElementById('score');
+    const streakBox = document.getElementById('streak-box');
+    const streakEl = document.getElementById('streak');
+    const qNumEl = document.getElementById('q-num');
+    const qTextEl = document.getElementById('q-text');
+    const answersGrid = document.getElementById('a
